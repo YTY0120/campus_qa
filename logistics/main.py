@@ -47,6 +47,8 @@ class Store:
             CREATE TABLE IF NOT EXISTS attachments(id TEXT PRIMARY KEY,ticket_id TEXT REFERENCES tickets(id),name TEXT,mime TEXT,size INTEGER,digest TEXT,data BLOB,created_at TEXT);
             CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY AUTOINCREMENT,ticket_id TEXT REFERENCES tickets(id),
               actor TEXT REFERENCES users(id),action TEXT,old_state TEXT,new_state TEXT,note TEXT,created_at TEXT);
+            CREATE TABLE IF NOT EXISTS ratings(ticket_id TEXT PRIMARY KEY REFERENCES tickets(id),score INTEGER NOT NULL,
+              comment TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL);
             ''')
             for uid,name,role,department in DEMO_USERS:
                 if not db.execute('SELECT id FROM users WHERE id=?',(uid,)).fetchone():
@@ -109,6 +111,11 @@ class CreateTicket(Input):
     confirmed: Literal[True]
 
 
+class Rating(Input):
+    score: int=Field(ge=1,le=5)
+    comment: str=Field(default='',max_length=300)
+
+
 class Transition(Input):
     request_id: UUID | None = None
     action: Literal['accept','start','resolve','close','reopen','cancel']
@@ -143,6 +150,8 @@ def create_app(db_path=DEFAULT_DB):
         data['state_label']=STATES[data['state']]
         data['events']=[dict(r) for r in db.execute('''SELECT e.*,u.name AS actor_name FROM events e JOIN users u ON e.actor=u.id WHERE ticket_id=? ORDER BY seq''',(tid,))]
         data['attachments']=[dict(r) for r in db.execute('SELECT id,name,mime,size,created_at FROM attachments WHERE ticket_id=? ORDER BY created_at',(tid,))]
+        rating=db.execute('SELECT score,comment,created_at FROM ratings WHERE ticket_id=?',(tid,)).fetchone()
+        data['rating']=dict(rating) if rating else None
         return data
 
     @app.get('/api/health')
@@ -234,6 +243,16 @@ def create_app(db_path=DEFAULT_DB):
                 (tid,u['id'],body.action,current['state'],target,note,stamp))
             if body.request_id:
                 db.execute('INSERT INTO operation_receipts VALUES(?,?,?,?)',(u['id'],str(body.request_id),tid,digest))
+            return ticket(db,tid,u)
+
+    @app.post('/api/tickets/{tid}/rating')
+    def rate(tid:str,body:Rating,u=Depends(user)):
+        if u['role']!='student':raise HTTPException(403,'只有提交工单的学生可以评价。')
+        with store.db(write=True) as db:
+            t=ticket(db,tid,u)
+            if t['state']!='closed':raise HTTPException(409,'工单确认解决后才能评价。')
+            if t['rating']:raise HTTPException(409,'这张工单已经评价过了。')
+            db.execute('INSERT INTO ratings VALUES(?,?,?,?)',(tid,body.score,body.comment,now()))
             return ticket(db,tid,u)
 
     @app.post('/api/tickets/{tid}/attachments')

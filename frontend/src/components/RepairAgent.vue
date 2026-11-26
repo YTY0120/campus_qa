@@ -3,6 +3,7 @@ import {requestId as newRequestIdValue} from '../requestId'
 import {authFetch} from '../auth'
 import {onMounted,ref,watch,nextTick} from 'vue'
 import type {Campus} from '../api'
+import {tickets as liveTickets} from '../ticketFeed'
 const props=defineProps<{token:string;campus:Campus;initialQuestion?:string;mode?:'create'|'tickets';sourceId?:string;accountId?:string}>()
 export interface Ticket {id:string;location:string;state_label:string;description:string;attachments:{id:string;name:string;size:number}[];events:{seq:number;note:string;new_state:string}[]}
 export interface Snapshot {session_id:string;draft:{campus:string;location:string;description:string};pending:null|{id:string;action:string;ticket?:string;location?:string;campus?:string;note?:string;draft?:{campus:string;location:string;description:string}};messages:{role:string;text:string}[];tickets:Ticket[]}
@@ -23,6 +24,8 @@ async function upload(t:Ticket,event:Event){const el=event.target as HTMLInputEl
 async function download(id:string,name:string){await run(async()=>{const r=await authFetch('/api/logistics/attachments/'+encodeURIComponent(id),{headers:{Authorization:'Bearer '+props.token}});if(!r.ok)throw Error('附件不存在或无权下载。');const url=URL.createObjectURL(await r.blob());const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)},'正在获取附件…')}
 onMounted(async()=>{await run(list,'正在读取办理记录…');if(!error.value){const saved=storageKey?sessionStorage.getItem(storageKey):null;if(saved&&sessions.value.some(s=>s.id===saved)){picked.value=saved;await restore()}else await send(props.mode==='tickets'?'查询我的工单':props.initialQuestion||'我想报修，请帮我整理信息')}})
 defineExpose({send,isBusy:busy})
+// Staff updates reach the rail without a manual refresh: overlay the live feed onto this snapshot.
+watch(liveTickets,v=>{if(data.value?.tickets?.length&&v.length)data.value={...data.value,tickets:v as unknown as Ticket[]}})
 </script>
 <template>
 <section class="repair-agent" aria-label="办理详情">

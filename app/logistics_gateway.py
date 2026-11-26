@@ -78,6 +78,9 @@ def create_router(client=None):
         student(authorization)
         if body.get('action') not in ('close','reopen','cancel'): raise HTTPException(403,detail={'message':'该处理动作仅允许在后勤工作台操作。'})
         return call('POST','/tickets/'+quote(tid,safe='')+'/transitions',body,authorization)
+    @router.post('/tickets/{tid}/rating')
+    def rating(tid:str,body:dict,authorization:str|None=Header(default=None)):
+        student(authorization); return call('POST','/tickets/'+quote(tid,safe='')+'/rating',body,authorization)
     def raw_file(method,path,data,auth):
         owned=client is None
         session=client or httpx.Client(timeout=15)

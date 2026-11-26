@@ -66,6 +66,12 @@ class LocalRetriever:
                                      detail=f'返回 {len(records)} 条候选，最多取 {limit} 条')])
             return records, trace
 
+    def encode(self, texts, query=False):
+        """Normalised embeddings with the same model as the index (used for reviewed knowledge)."""
+        with self.lock:
+            prefix = QUERY_PREFIX if query else ''
+            return self.model.encode([prefix + t for t in texts], normalize_embeddings=True).tolist()
+
     def close(self):
         self.client.close()
 

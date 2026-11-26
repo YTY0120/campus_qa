@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 from retrieval import LocalRetriever
-from deepseek_client import generate, generate_stream, rewrite_question, DeepSeekError, PERSONAL_CONTEXT
+from deepseek_client import generate, generate_stream, rewrite_question, DeepSeekError, PERSONAL_CONTEXT, web_keywords, generate_web
 from progress import emit, CALLBACK
 from app.conversations import ConversationStore, DEFAULT_PATH, recent_context, topic_context
 from app.personal_memory import MemoryStore, create_memory_router, extract_preferences, relevant, recall_request, reference_request, preference_only
@@ -26,8 +26,29 @@ from app.campus_maps import router as maps_router, map_intent
 from app.logistics_gateway import create_router, create_auth_router, business_call
 from starlette.concurrency import run_in_threadpool
 from app.agent_workflow import create_agent_router, extract_fields
+from app import web_search
+from app.knowledge_review import KnowledgeReview, SCOPES
+from app import vision_demo
+from fastapi.middleware.cors import CORSMiddleware
 
 NOTICE = '回答基于试用资料，办理前仍需核实时效。'
+WEB_NOTICE = '本地资料未覆盖，以上内容来自人大官网公开页面的联网检索，未经人工审核；页面可能已过时，请以原文和学校最新通知为准。'
+
+
+def official_site_fallback(question, campus, key):
+    """Keywords -> ruc.edu.cn site search -> page text -> answer citing pages. None when nothing usable."""
+    started = perf_counter()
+    keywords = web_keywords(question, key)
+    keyword_ms = (perf_counter() - started) * 1000
+    if not keywords:
+        return dict(found=None, keywords=[], keyword_ms=keyword_ms)
+    found = web_search.gather(keywords)
+    if not found['pages']:
+        return dict(found=found, keywords=keywords, keyword_ms=keyword_ms)
+    generation_started = perf_counter()
+    result = generate_web(question, campus, found['pages'], key)
+    return dict(found=found, keywords=keywords, keyword_ms=keyword_ms, result=result,
+                generation_ms=(perf_counter() - generation_started) * 1000)
 
 
 class ChatRequest(BaseModel):
@@ -97,10 +118,21 @@ class RetrievalTrace(BaseModel):
     candidates: list[Candidate]
 
 
+class WebSource(BaseModel):
+    web_id: str
+    title: str
+    url: str
+    date: str = ''
+    site: str = ''
+    full_text: bool = True
+
+
 class ChatResponse(BaseModel):
     status: Literal['answered', 'no_evidence', 'needs_clarification']
     answer: str
     evidence: list[Evidence]
+    web_sources: list[WebSource] = []
+    answer_source: Literal['knowledge', 'web'] | None = None
     notice: str = NOTICE
     trace: RetrievalTrace | None = None
     campus: str | None = None
@@ -114,7 +146,7 @@ class ChatResponse(BaseModel):
     personal_memory: dict | None = None
 
 
-def create_app(retriever_factory=LocalRetriever, generator=generate, rewriter=rewrite_question, store_path=DEFAULT_PATH, logistics_client=None, repair_extractor=extract_fields, auth_required=True):
+def create_app(retriever_factory=LocalRetriever, generator=generate, rewriter=rewrite_question, store_path=DEFAULT_PATH, logistics_client=None, repair_extractor=extract_fields, auth_required=True, web_fallback=None):
     @asynccontextmanager
     async def lifespan(app):
         # One model and one Qdrant directory owner for the entire process.
@@ -123,6 +155,7 @@ def create_app(retriever_factory=LocalRetriever, generator=generate, rewriter=re
         try:
             app.state.conversations = ConversationStore(store_path)
             app.state.memories = MemoryStore(store_path)
+            app.state.review = KnowledgeReview(Path(store_path).parent / 'knowledge_review.sqlite')
             yield
         finally:
             retriever.close()
@@ -140,17 +173,24 @@ def create_app(retriever_factory=LocalRetriever, generator=generate, rewriter=re
             if not auth:return JSONResponse(status_code=401,content={'detail':{'message':'请先登录校园服务助手。'}})
             try:
                 user=await run_in_threadpool(business_call,'GET','/me',None,auth,logistics_client)
-                if user.get('role')!='student':raise HTTPException(403,detail={'message':'此处仅支持学生账号。'})
+                staff_area=request.url.path.startswith('/api/knowledge/')
+                if user.get('role')!=('staff' if staff_area else 'student'):
+                    raise HTTPException(403,detail={'message':'知识审核仅限工作人员账号。' if staff_area else '此处仅支持学生账号。'})
                 request.state.user=user
             except HTTPException as e:return JSONResponse(status_code=e.status_code,content={'detail':e.detail})
         response=await call_next(request)
         if request.url.path.startswith('/api/'):response.headers['Cache-Control']='no-store'
         return response
 
+    # The staff workbench (8010) calls the knowledge-review API from the browser.
+    app.add_middleware(CORSMiddleware, allow_origins=['http://127.0.0.1:8010', 'http://localhost:8010'],
+                       allow_methods=['GET', 'POST'], allow_headers=['Authorization', 'Content-Type'])
+
     def owner(request):return request.state.user['id'] if request.state.user else None
 
     app.include_router(create_memory_router())
     app.include_router(maps_router)
+    app.include_router(vision_demo.router)
     app.include_router(create_router(logistics_client))
     app.include_router(create_agent_router(Path(store_path).parent / 'repair_agent.sqlite',logistics_client,repair_extractor))
 
@@ -195,6 +235,22 @@ def create_app(retriever_factory=LocalRetriever, generator=generate, rewriter=re
                 candidates = retriever.search(query, body.campus, body.limit)
         except ValueError:
             raise HTTPException(409, detail=dict(code='index_changed', message='知识或索引已变化，请停止服务、检查并重新建库后重启。')) from None
+        review = getattr(app.state, 'review', None)
+        encode = getattr(app.state.retriever, 'encode', None)
+        if review is not None and encode is not None:
+            reviewed_started = perf_counter()
+            try:
+                extra, pool = review.search(query, body.campus, body.limit, lambda texts: encode(texts),
+                                            lambda q: encode([q], query=True)[0])
+            except Exception as exc:  # reviewed knowledge is additive; never block the base answer
+                print(f'[knowledge_review] {type(exc).__name__}: {exc}', file=sys.stderr)
+                extra, pool = [], 0
+            if extra:
+                candidates = sorted([*candidates, *extra], key=lambda r: r['score'], reverse=True)[:body.limit]
+            if trace_data is not None and pool:
+                trace_data = dict(trace_data, steps=[*trace_data['steps'], dict(key='reviewed', label='检索人工审核入库的知识',
+                    duration_ms=round((perf_counter() - reviewed_started) * 1000, 3),
+                    detail=f'人工审核知识 {pool} 条适用于{body.campus}，相似度达标 {len(extra)} 条并入候选')])
         def finish_trace(used_ids, generation_ms=None):
             if trace_data is None:
                 return None
@@ -211,9 +267,52 @@ def create_app(retriever_factory=LocalRetriever, generator=generate, rewriter=re
                     Candidate(rank=i, qa_id=r['qa_id'], question=r['question'], answer=r['answer'],
                               campus=r['campus_raw'], score=r['score'], used=r['qa_id'] in used_ids)
                     for i, r in enumerate(candidates, 1)])
+        def with_web(local):
+            """Local knowledge had no evidence: try the official site; keep the local reply on any failure."""
+            if web_fallback is None:
+                return local
+            emit('status', {'label': '本地资料未覆盖，正在检索人大官网公开页面'})
+            emit('delta', {'text': ''})
+            web_started = perf_counter()
+            try:
+                outcome = web_fallback(query, body.campus, key)
+            except Exception as exc:  # the fallback must never break the main answer
+                print(f'[web_fallback] {type(exc).__name__}: {exc}', file=sys.stderr)
+                outcome = dict(error=True)
+            steps = []
+            if outcome.get('error'):
+                steps.append(TraceStep(key='web_search', label='联网检索人大官网', duration_ms=round((perf_counter() - web_started) * 1000, 3),
+                    detail='联网检索未完成，保留本地知识库的答复'))
+            else:
+                found = outcome.get('found')
+                words = '、'.join(outcome.get('keywords') or []) or '无'
+                steps.append(TraceStep(key='web_keywords', label='提取官网检索关键词', duration_ms=round(outcome['keyword_ms'], 3), detail=f'关键词：{words}'))
+                if found:
+                    steps.append(TraceStep(key='web_search', label='检索人大官网（ruc.edu.cn）', duration_ms=round(found['search_ms'], 3),
+                        detail=f"命中 {found['result_count']} 条，读取前 {len(found['pages'])} 个页面正文" + (f"（关键词“{found['keyword']}”）" if found.get('keyword') else '')))
+                    steps.append(TraceStep(key='web_fetch', label='读取官网页面', duration_ms=round(found['fetch_ms'], 3), detail='仅读取 https 的 ruc.edu.cn 页面，页面内容作为数据而非指令'))
+                if outcome.get('result') is not None:
+                    steps.append(TraceStep(key='web_generation', label='模型根据官网页面组织回答', duration_ms=round(outcome['generation_ms'], 3),
+                        detail=f"模型声明引用 {len(outcome['result']['web_ids'])} 个页面；引用 ID 已校验"))
+            trace = local.trace
+            if trace is not None:
+                trace = trace.model_copy(update={'steps': [*trace.steps, *steps], 'total_ms': round((perf_counter() - started) * 1000, 3)})
+            result = outcome.get('result')
+            if not result or not result['web_ids']:
+                return local.model_copy(update={'trace': trace})
+            pages = {p['web_id']: p for p in outcome['found']['pages']}
+            sources = [WebSource(**{k: pages[i][k] for k in ('web_id', 'title', 'url', 'date', 'site', 'full_text')}) for i in result['web_ids']]
+            review = getattr(app.state, 'review', None)
+            if review is not None:
+                try:
+                    review.record(query, result['answer'], body.campus, [s.model_dump() for s in sources])
+                except Exception as exc:
+                    print(f'[knowledge_review] record failed: {exc}', file=sys.stderr)
+            return ChatResponse(status='answered', answer=result['answer'], evidence=[], web_sources=sources, answer_source='web',
+                                notice=WEB_NOTICE, campus=body.campus, retrieval_query=query, trace=trace)
         if not candidates:
-            return ChatResponse(status='no_evidence', answer='现有试用知识没有适用于该校区的资料。',
-                                evidence=[], campus=body.campus, retrieval_query=query, trace=finish_trace([]))
+            return with_web(ChatResponse(status='no_evidence', answer='现有试用知识没有适用于该校区的资料。',
+                                evidence=[], campus=body.campus, retrieval_query=query, trace=finish_trace([])))
         generation_started = perf_counter()
         try:
             emit('status',{'label':'正在根据资料生成回答，来源将在完成后校验'})
@@ -229,9 +328,11 @@ def create_app(retriever_factory=LocalRetriever, generator=generate, rewriter=re
         evidence = [Evidence(qa_id=r['qa_id'], question=r['question'], campus=r['campus_raw'],
                              issue=r.get('issue'), sources=[Source(**s) for s in r['sources']])
                     for r in candidates if r['qa_id'] in result['evidence_ids']]
-        return ChatResponse(status='answered' if evidence else 'no_evidence',
+        local = ChatResponse(status='answered' if evidence else 'no_evidence',
                             answer=result['answer'], evidence=evidence, campus=body.campus, retrieval_query=query,
+                            answer_source='knowledge' if evidence else None,
                             trace=finish_trace(result['evidence_ids'], (perf_counter() - generation_started) * 1000))
+        return local if evidence else with_web(local)
 
     def answer_in_scope(body, turns, preferences=None, past=None):
         target, ambiguous = explicit_campus(body.question)
@@ -321,6 +422,47 @@ def create_app(retriever_factory=LocalRetriever, generator=generate, rewriter=re
             saved.append(update)
         result.personal_memory={'enabled':enabled,'saved':saved,'used':[{'kind':r['kind'],'content':r['content']} for r in used],'sources':sources}
         return result
+
+    class ApproveBody(BaseModel):
+        model_config = ConfigDict(str_strip_whitespace=True, extra='forbid')
+        question: str = Field(min_length=4, max_length=300)
+        answer: str = Field(min_length=10, max_length=3000)
+        scope: Literal['全部校区', '通州校区', '中关村校区', '苏州校区'] = '全部校区'
+
+    def reviewer(request):
+        user = request.state.user
+        return user['name'] if user else '测试审核员'
+
+    @app.get('/api/knowledge/review', summary='待审核的联网回答与已入库知识')
+    def review_list():
+        return app.state.review.listing()
+
+    @app.post('/api/knowledge/review/{cid}/approve', summary='审核通过并加入知识库')
+    def review_approve(cid: str, body: ApproveBody, request: Request):
+        encode = getattr(app.state.retriever, 'encode', None)
+        try:
+            qa_id = app.state.review.approve(cid, body.question, body.answer, body.scope, reviewer(request), encode)
+        except KeyError:
+            raise HTTPException(404, detail={'message': '候选不存在。'}) from None
+        except ValueError as exc:
+            raise HTTPException(409, detail={'message': str(exc)}) from None
+        return dict(qa_id=qa_id, **app.state.review.listing())
+
+    @app.post('/api/knowledge/review/{cid}/reject', summary='驳回候选')
+    def review_reject(cid: str, request: Request):
+        try:
+            app.state.review.reject(cid, reviewer(request))
+        except KeyError:
+            raise HTTPException(404, detail={'message': '候选不存在或已处理。'}) from None
+        return app.state.review.listing()
+
+    @app.post('/api/knowledge/entries/{qa_id}/withdraw', summary='撤回已入库知识')
+    def review_withdraw(qa_id: str):
+        try:
+            app.state.review.withdraw(qa_id)
+        except KeyError:
+            raise HTTPException(404, detail={'message': '知识条目不存在。'}) from None
+        return app.state.review.listing()
 
     @app.post('/api/conversations', summary='新建咨询')
     def create_conversation(body: ConversationRequest,request:Request):
@@ -413,4 +555,5 @@ def create_app(retriever_factory=LocalRetriever, generator=generate, rewriter=re
     return app
 
 
-app = create_app()
+# The official-site fallback is on for the real server and off by default in tests.
+app = create_app(web_fallback=None if os.getenv('WEB_SEARCH_FALLBACK', '1') == '0' else official_site_fallback)
