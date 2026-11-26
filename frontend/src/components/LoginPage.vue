@@ -1,0 +1,7 @@
+<script setup lang="ts">
+import {ref} from 'vue'
+import {login,authError} from '../auth'
+const username=ref(''),password=ref(''),busy=ref(false),error=ref('')
+async function submit(){if(busy.value)return;busy.value=true;error.value='';try{await login(username.value,password.value)}catch(e){error.value=e instanceof Error?e.message:'登录未完成，请重试。'}finally{busy.value=false}}
+</script>
+<template><main class="login-page"><section class="login-intro"><a class="login-brand" href="#"><span>人大</span>校园服务</a><div><h1>校园里的事，<br>从这里开始。</h1><p>咨询、问路、报修。<br>一个账号，连接你的校园日常。</p></div><p class="login-disclosure">课程演示系统 · 使用虚拟学生资料</p></section><section class="login-form-panel" aria-labelledby="login-title"><form @submit.prevent="submit"><h2 id="login-title">登录校园服务助手</h2><p>登录后自动带入办理身份，记录只对本人显示。</p><label>账号<input v-model="username" autocomplete="username" placeholder="请输入学生账号" required maxlength="50" :disabled="busy"></label><label>密码<input v-model="password" type="password" autocomplete="current-password" placeholder="请输入密码" required maxlength="100" :disabled="busy"></label><p v-if="error||authError" class="auth-error" role="alert">{{error||authError}}</p><button class="auth-primary" :disabled="busy">{{busy?'正在登录…':'登录'}}</button><details class="login-demo"><summary>查看演示账号</summary><p>账号：student01 / student02<br>密码：Demo123!</p><p>两个账号各有独立的个人资料、咨询记录和工单。</p></details></form></section></main></template>

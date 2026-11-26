@@ -1,0 +1,18 @@
+import {chromium} from '/Users/mac/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs';
+const browser=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
+const page=await browser.newPage({viewport:{width:1440,height:1000}});let calls=0;
+await page.route('**/api/health',r=>r.fulfill({json:{status:'ready'}}));
+await page.route('**/api/conversations',r=>r.fulfill({json:r.request().method()==='POST'?{id:crypto.randomUUID()}:[]}));
+await page.route(/\/api\/chat(?:\/stream)?$/, r=>{calls++;const q=r.request().postDataJSON();return r.fulfill({json:{status:'answered',answer:'界面测试响应',evidence:[],notice:'测试数据',campus:q.campus,retrieval_query:q.question}});});
+await page.goto('http://127.0.0.1:4174');await page.locator('.suggestion-list button').first().waitFor();
+if(await page.locator('.suggestion-list button').count()!==6)throw Error('expected six starter prompts');
+await page.locator('.suggestion-list button').first().click();if(await page.locator('#question').inputValue()!=='饭卡丢了怎么办？'||calls)throw Error('click should only fill');
+await page.screenshot({path:'.impeccable/review/demo-prompts-desktop.png',fullPage:true});
+await page.getByRole('button',{name:'发送问题',exact:true}).click();await page.getByRole('button',{name:'那原来的卡又找回来了呢？',exact:true}).click();
+if(await page.locator('#question').inputValue()!=='那原来的卡又找回来了呢？'||calls!==1)throw Error('followup fill');
+await page.getByRole('button',{name:'发起新咨询',exact:true}).click();await page.getByRole('button',{name:'饭卡刷不了，应该联系哪个IT电话？',exact:true}).click();await page.getByRole('button',{name:'发送问题',exact:true}).click();await page.getByRole('button',{name:'中关村呢？',exact:true}).click();
+if(await page.locator('#question').inputValue()!=='中关村呢？')throw Error('campus followup');
+await page.setViewportSize({width:390,height:844});await page.waitForFunction(()=>getComputedStyle(document.querySelector('.sidebar')).visibility==='hidden');
+if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw Error('mobile overflow');
+await page.locator('.suggestions').scrollIntoViewIfNeeded();await page.screenshot({path:'.impeccable/review/demo-prompts-mobile.png',fullPage:true});
+await browser.close();console.log('Demo question buttons passed: six starters, contextual followups, fill only, mobile layout');

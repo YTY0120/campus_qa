@@ -1,0 +1,5 @@
+<script setup lang="ts">
+defineProps<{ name: 'person' | 'map' | 'trace' | 'right' | 'plus' | 'chat' | 'arrow' | 'book' | 'external' | 'chevron' | 'menu' | 'close' | 'retry' | 'check' | 'copy' }>()
+const paths = { person: 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-3a8 8 0 0 1 16 0v3', map: 'm3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15', trace: 'M4 5h16M4 12h10M4 19h5m8-3 3 3-3 3m-4-3h7', right: 'm9 6 6 6-6 6', plus: 'M12 5v14M5 12h14', chat: 'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 3V6a2 2 0 0 1 2-2Z', arrow: 'M12 19V5m-6 6 6-6 6 6', book: 'M12 5v15M3 4h5a4 4 0 0 1 4 2 4 4 0 0 1 4-2h5v15h-5a4 4 0 0 0-4 2 4 4 0 0 0-4-2H3Z', external: 'M14 3h7v7m0-7L10 14m0-10H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-5', chevron: 'm8 10 4 4 4-4', menu: 'M4 6h16M4 12h16M4 18h16', close: 'm6 6 12 12M6 18 18 6', retry: 'M3 11a9 9 0 1 1 2 7M3 4v7h7', check: 'm5 12 4 4L19 6', copy: 'M9 9h12v12H9ZM3 15V3h12' }
+</script>
+<template><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="paths[name]"/></svg></template>
