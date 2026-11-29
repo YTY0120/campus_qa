@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>后勤服务中心 · 工单工作台</title>
+  <link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/campus-services.css">
+  <link rel="stylesheet" href="/static/insights/insights.css">
+</head>
+<body>
+  <header><a href="/" class="brand">后勤服务中心</a><span class="environment">课程模拟系统</span><div id="identity"></div></header>
+  <nav id="tabs" class="tabs" hidden aria-label="工作台分区">
+    <button data-tab="tickets" class="on">工单处理</button>
+    <button data-tab="insights">诉求数据分析</button>
+    <button data-tab="operations">服务分析与耗材</button>
+    <button data-tab="services">校园运行</button>
+    <button data-tab="review">知识审核<span id="review-count" class="tab-count"></span></button>
+  </nav>
+  <div id="notice" role="status" aria-live="polite"></div>
+  <main id="app"></main><main id="review-app" hidden></main>
+  <main id="insights-app" hidden></main><main id="operations-app" hidden></main><main id="services-app" hidden></main>
+  <script src="/static/app.js"></script><script src="/static/live.js"></script>
+  <script src="/static/workbench.js"></script><script src="/static/review.js"></script>
+  <script src="/static/campus-services.js"></script>
+  <script type="module" src="/static/insights/insights.js"></script>
+</body>
+</html>

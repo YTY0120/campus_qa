@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "source_db": "餐食问答库.sqlite",
+  "source_sha256": "6d7eeb22c66674d4def476c390b671fcc7fb1b2e8d2d6cc56e97d6f76d5fb702",
+  "total_qa": 252,
+  "trial_records": 38,
+  "excluded_records": 214,
+  "unknown_campus_records": 0,
+  "exclusion_reasons": {
+    "answer_policy_not_allowlisted": 214,
+    "status_not_allowlisted": 214,
+    "missing_web_evidence": 187,
+    "source_not_official_https": 27
+  },
+  "source_types_in_trial": {
+    "学校官方，正文已读取": 23,
+    "学校官方，搜索索引读取": 15
+  },
+  "campus_mapping": {
+    "中关村校区": [
+      "zhongguancun"
+    ],
+    "通州校区": [
+      "tongzhou"
+    ],
+    "苏州校区": [
+      "suzhou"
+    ],
+    "双校区": [
+      "zhongguancun",
+      "tongzhou"
+    ],
+    "中关村校区、通州校区": [
+      "zhongguancun",
+      "tongzhou"
+    ]
+  },
+  "limitations": [
+    "Selection follows existing database labels; no new web or business verification performed.",
+    "Trial records are not production-approved knowledge.",
+    "No effective dates inferred from publication or checking dates.",
+    "Unknown campus is not treated as universally applicable.",
+    "Generated question variants and article titles/summaries are not embedded at this stage.",
+    "content_hash identifies text changes; it is not an approved business version ID."
+  ]
+}
