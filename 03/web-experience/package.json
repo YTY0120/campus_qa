@@ -1,0 +1,21 @@
+{
+  "name": "campus-service-ui",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "node scripts/clean-build.mjs && vite build --outDir dist/client && node scripts/pack-worker.mjs",
+    "preview": "vite preview --outDir dist/client --host 127.0.0.1"
+  },
+  "dependencies": {
+    "@fontsource/noto-serif-sc": "^5.3.1",
+    "vue": "^3.5.22"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.1",
+    "typescript": "~5.9.3",
+    "vite": "^7.1.12",
+    "vue-tsc": "^3.1.1"
+  }
+}

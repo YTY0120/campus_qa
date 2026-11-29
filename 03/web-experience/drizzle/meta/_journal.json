@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1795847655726,
+      "tag": "0000_trial_rooms",
+      "breakpoints": true
+    }
+  ]
+}

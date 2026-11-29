@@ -1,0 +1,20 @@
+import { launchBrowser, resultPath } from './browser-test-runtime.mjs';
+import fs from 'node:fs/promises';
+const browser=await launchBrowser();const ctx=await browser.newContext({viewport:{width:1440,height:1000}}),errors=[];ctx.on('page',p=>p.on('pageerror',e=>errors.push(e.message)));
+await ctx.route('http://127.0.0.1:4174/api/**',async r=>{const response=await r.fetch({url:r.request().url().replace('http://127.0.0.1:4174','http://127.0.0.1:8002')});await r.fulfill({response})});
+const p=await ctx.newPage();await p.goto('http://127.0.0.1:4174');await p.locator('.suggestion-list').getByRole('button',{name:'宿舍水龙头漏水，帮我报修',exact:true}).click();await p.getByRole('button',{name:'发送问题',exact:true}).click();
+const rail=p.locator('#task-rail'),desk=p.locator('.repair-desk');await desk.getByRole('button',{name:'登录并办理',exact:true}).click();await p.locator('.agent-entry .message-text').filter({hasText:'还需要补充'}).waitFor();
+async function send(q){await p.locator('#question').fill(q);await p.getByRole('button',{name:'发送问题',exact:true}).click();await p.waitForFunction(()=>!document.querySelector('#question').disabled);}
+await send('学宿1号楼203室');await rail.getByRole('button',{name:'确认提交报修',exact:true}).waitFor();await send('房间说错了，是205');await rail.locator('.task-confirm dd').filter({hasText:'205'}).waitFor();
+const messageBox=await p.locator('.messages').boundingBox(),composerBox=await p.locator('.composer').boundingBox();if(messageBox.y+messageBox.height>composerBox.y+1)throw Error('composer overlaps messages');
+if(await p.locator('textarea:visible').count()!==1)throw Error('multiple default composers');
+const left=await p.locator('.conversation-column').boundingBox(),right=await rail.boundingBox();if(right.x<=left.x+left.width)throw Error('not split columns');
+await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:resultPath('workbench-desktop.png'),fullPage:true});
+await p.setViewportSize({width:900,height:1000});await p.getByRole('button',{name:/办理详情/}).click();await p.locator('dialog[open]').waitFor();await p.screenshot({path:resultPath('workbench-tablet.png'),fullPage:true});await p.keyboard.press('Escape');if(await p.locator('dialog[open]').count())throw Error('escape');
+await p.setViewportSize({width:390,height:844});await p.getByRole('button',{name:/办理详情/}).click();await p.locator('dialog[open]').waitFor();if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw Error('mobile overflow');await p.screenshot({path:resultPath('workbench-mobile-detail.png'),fullPage:true});
+await p.getByRole('button',{name:'关闭办理详情',exact:true}).click();await send('房间仍是205室');await p.locator('dialog[open]').waitFor();await p.getByRole('button',{name:'确认提交报修',exact:true}).click();await desk.locator('.repair-ticket small').first().waitFor();await p.getByRole('button',{name:'关闭办理详情',exact:true}).click();await p.waitForFunction(()=>!document.querySelector('dialog').open);
+await p.waitForFunction(()=>document.activeElement?.classList.contains('task-open'));await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:resultPath('workbench-mobile-chat.png'),fullPage:true});
+await p.setViewportSize({width:1440,height:1000});await rail.waitFor();await send('查询刚才的工单进度');await rail.locator('.repair-ticket small').first().waitFor();
+await p.getByRole('button',{name:'返回普通咨询',exact:true}).click();if(await p.locator('#question').getAttribute('placeholder')!=='想了解什么校园服务？')throw Error('ordinary mode');await p.getByRole('button',{name:'继续报修',exact:true}).click();
+await p.reload();await p.locator('.agent-entry .message-text').filter({hasText:'后勤系统已受理提交'}).waitFor();if(await p.locator('.repair-desk').count()!==1)throw Error('duplicate desk');
+if(errors.length)throw Error(errors.join('\n'));await fs.writeFile(resultPath('workbench-check.json'),JSON.stringify({passed:true,paidModelCalls:0,checks:['one composer','left conversation/right detail','main input correction','mobile native dialog','Escape closes','focus returns','confirm submits','normal consultation toggle','refresh restores single task']},null,2));await browser.close();console.log('Workbench browser checks passed');
