@@ -1,0 +1,274 @@
+/* ==========================================================================
+   人大红主题层：叠加在 style.css 之上，只改视觉，不改布局逻辑与功能。
+   主色取自校徽 rgb(173,11,42)；玉兰、银杏为装饰元素。
+   ========================================================================== */
+:root{
+  --ruc-red:#ad0b2a;
+  --ruc-deep:#8c1420;
+  --ruc-wine:#6e0f19;
+  --gold:#c9a063;
+  --gold-soft:#e8d3a8;
+  --serif:"Noto Serif SC","Songti SC","STSong","SimSun",serif;
+  --sans:"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --accent:#a8192e;
+  --accent-hover:#87121f;
+  --ground:#faf5ef;
+  --surface:#fffdfa;
+  --ink:#2b2321;
+  --muted:#7a6c66;
+  --line:#efe3d7;
+  --control:#dccbbd;
+  --active:#f4e8de;
+  --tint:#fbeff0;
+  --success:#3d7457;
+  --shadow-sm:0 1px 2px rgba(110,15,25,.05),0 2px 8px rgba(110,15,25,.04);
+  --shadow-md:0 2px 6px rgba(110,15,25,.05),0 12px 32px rgba(110,15,25,.07);
+  --shadow-red:0 8px 22px rgba(168,25,46,.26);
+  font-family:var(--sans);
+  color:var(--ink);
+  background:var(--ground);
+}
+::selection{background:#f3cdd2;color:var(--ruc-wine)}
+
+/* ---------- 页面底色：米白纸感 + 淡红光晕 ---------- */
+body{
+  background:
+    radial-gradient(1200px 600px at 100% -10%,rgba(214,120,132,.16),transparent 60%),
+    radial-gradient(900px 500px at 40% 120%,rgba(201,160,99,.12),transparent 60%),
+    var(--ground);
+}
+.app-shell{padding:0;grid-template-columns:256px minmax(0,1fr)}
+
+/* ---------- 侧栏：人大红 ---------- */
+@media(min-width:1101px){.sidebar{position:relative}} /* 窄屏保留原有 fixed 抽屉定位 */
+.sidebar{
+  color:#fff;
+  padding:26px 20px 18px;
+  background:
+    radial-gradient(420px 260px at 0% 0%,rgba(255,255,255,.10),transparent 70%),
+    radial-gradient(360px 300px at 100% 100%,rgba(0,0,0,.18),transparent 70%),
+    linear-gradient(180deg,#a3182a 0%,#931522 55%,#7f111c 100%);
+  box-shadow:inset -1px 0 0 rgba(232,211,168,.28);
+  overflow:hidden;
+  isolation:isolate;
+}
+.sidebar::before{ /* 底部校徽水印 */
+  content:"";position:absolute;right:-70px;bottom:-60px;width:260px;height:260px;z-index:-1;
+  background:url(/brand/ruc-emblem.svg) center/contain no-repeat;
+  filter:brightness(0) invert(1);opacity:.06;pointer-events:none;
+}
+.sidebar::after{ /* 顶部细金线 */
+  content:"";position:absolute;left:20px;right:20px;top:118px;height:1px;z-index:-1;
+  background:linear-gradient(90deg,transparent,rgba(232,211,168,.55),transparent);
+}
+.brand{flex-direction:row;align-items:center;gap:12px;margin:0 0 44px 2px;white-space:nowrap}
+.brand-emblem{
+  width:52px;height:52px;flex:none;
+  filter:brightness(0) invert(1) sepia(.45) saturate(1.6) hue-rotate(-8deg) brightness(.98) drop-shadow(0 2px 6px rgba(0,0,0,.2));
+}
+.brand-text{display:flex;flex-direction:column;gap:3px;min-width:0}
+.brand-name{font-family:var(--serif);font-size:21px;font-weight:700;letter-spacing:.12em;color:#fff7ea}
+.brand-service{font-family:var(--serif);font-size:13px;font-weight:600;letter-spacing:.42em;color:var(--gold-soft)}
+.new-button{
+  color:var(--ruc-deep);background:#fff8ef;border:0;border-radius:10px;font-weight:600;
+  box-shadow:0 6px 18px rgba(0,0,0,.18);
+  transition:transform .18s var(--ease),box-shadow .18s,background .18s;
+}
+.new-button:hover:not(:disabled){background:#fff;border-color:transparent;transform:translateY(-1px);box-shadow:0 10px 22px rgba(0,0,0,.22)}
+.new-button:disabled{color:#a5837d;background:#f1e4dc}
+.sidebar nav{display:grid;gap:4px}
+.nav-link{color:rgba(255,248,238,.86);font-size:15px;letter-spacing:.06em;height:44px;border-radius:10px;position:relative;transition:background .18s,color .18s}
+.nav-link:hover:not(:disabled){background:rgba(255,255,255,.08);color:#fff}
+.nav-link.selected{background:rgba(255,255,255,.14);color:#fff;font-weight:600}
+.nav-link.selected::before{content:"";position:absolute;left:0;top:11px;bottom:11px;width:3px;border-radius:3px;background:var(--gold-soft)}
+.nav-dot{background:var(--gold-soft)}
+.recent-section h2{color:rgba(255,236,214,.62);letter-spacing:.12em}
+.empty-history,.history-note{color:rgba(255,240,226,.62)}
+.history-item{color:rgba(255,248,238,.88)}
+.history-item:hover,.history-item.active{background:rgba(255,255,255,.12);color:#fff}
+.sidebar .icon-button{color:rgba(255,240,226,.7)}
+.sidebar .icon-button:hover{background:rgba(255,255,255,.12);color:#fff}
+.delete-confirm{color:rgba(255,240,226,.8);background:rgba(0,0,0,.14);border-radius:8px;margin:4px 0}
+.delete-confirm button{color:#ffd9a8}
+.history-error,.sidebar .auth-error{color:#ffd9a8!important}
+.sidebar-account{background:rgba(0,0,0,.16);border:1px solid rgba(232,211,168,.2);border-radius:12px;padding:14px 14px 10px}
+.account-profile-link strong{color:#fff;font-size:14px}
+.account-profile-link span{color:rgba(255,236,214,.7)}
+.account-logout{color:rgba(255,236,214,.7)}
+.account-logout:hover{color:#fff}
+.help-link{color:rgba(255,248,238,.86);border-radius:8px}
+.help-link:hover{color:#fff;background:rgba(255,255,255,.08)}
+.official-link{color:rgba(255,236,214,.7)}
+.official-link:hover{color:#fff}
+.sidebar-bottom>p{color:rgba(255,236,214,.5)}
+.sidebar :focus-visible{outline-color:var(--gold-soft)}
+.recent-section{scrollbar-color:rgba(255,255,255,.25) transparent}
+
+/* ---------- 工作区 ---------- */
+.workspace{background:transparent;border:0;border-radius:0;isolation:isolate}
+.workspace>*:not(.workspace-decor){position:relative;z-index:1}
+.topbar{height:76px;border-bottom:1px solid rgba(201,160,99,.22);background:linear-gradient(180deg,rgba(255,253,250,.8),rgba(255,253,250,.35));backdrop-filter:blur(6px)}
+.header-title{font-family:var(--serif);font-size:17px;font-weight:700;letter-spacing:.08em;color:var(--ruc-deep)}
+.header-title>span::before{content:"";display:inline-block;width:4px;height:16px;margin-right:12px;vertical-align:-2px;border-radius:2px;background:linear-gradient(var(--ruc-red),var(--gold))}
+.campus-select select{background:var(--surface);border-color:var(--control);border-radius:999px;padding:8px 14px;color:var(--ruc-deep);font-weight:500}
+
+/* 欢迎页装饰层 */
+.workspace-decor{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.decor-glow{position:absolute;right:-8%;top:-12%;width:62%;height:78%;background:radial-gradient(closest-side,rgba(231,167,176,.28),rgba(231,167,176,0));}
+.decor-magnolia{position:absolute;right:-30px;top:40px;width:min(560px,44vw);height:auto;opacity:.95;animation:magnolia-sway 9s ease-in-out infinite alternate;transform-origin:90% 10%}
+.decor-leaves{position:absolute;inset:0;width:100%;height:100%}
+@keyframes magnolia-sway{from{transform:rotate(-1.2deg)}to{transform:rotate(1.4deg)}}
+.magnolia-art{height:auto;aspect-ratio:520/420;overflow:visible}
+.magnolia-art .magnolia-branch{stroke:#7b4a3c;opacity:.55}
+.magnolia-art .magnolia-petal{stroke:#c45a69;stroke-width:1.1;stroke-opacity:.45}
+.magnolia-art .magnolia-petal.back{stroke-opacity:.3}
+.magnolia-art .magnolia-vein{stroke:#c45a69;stroke-width:.8;stroke-opacity:.35}
+.magnolia-art .magnolia-calyx{fill:#7b4a3c;opacity:.7}
+.magnolia-art.light .magnolia-branch{stroke:#fff;opacity:.3}
+.magnolia-art.light .magnolia-petal{stroke:#fff;stroke-opacity:.55}
+.magnolia-art.light .magnolia-vein{stroke:#fff;stroke-opacity:.35}
+.magnolia-art.light .magnolia-calyx{fill:#fff;opacity:.35}
+
+/* 欢迎区 */
+.welcome{margin-top:clamp(44px,10vh,110px);margin-bottom:34px;max-width:760px}
+.welcome-eyebrow{display:inline-flex;align-items:center;gap:10px;margin:0 0 18px;font-size:13px;letter-spacing:.28em;color:var(--gold);font-weight:600}
+.welcome-eyebrow::before{content:"";width:28px;height:1px;background:var(--gold)}
+.welcome-title{gap:18px}
+.welcome-mark{ /* 印章式“问”字 */
+  font-family:var(--serif);font-size:30px;font-weight:700;color:#fff8ef;
+  width:58px;height:58px;display:grid;place-items:center;flex:none;border-radius:10px;
+  background:linear-gradient(145deg,#c01d36,var(--ruc-deep));
+  box-shadow:var(--shadow-red),inset 0 0 0 2px rgba(255,255,255,.18),inset 0 0 0 5px rgba(140,20,32,.5);
+  transform:rotate(-4deg);
+}
+.welcome h1{font-family:var(--serif);font-size:clamp(30px,3.2vw,44px);font-weight:700;letter-spacing:.06em;color:var(--ruc-deep);line-height:1.35;
+  background:linear-gradient(100deg,#7d0f1c 0%,#ad0b2a 55%,#b4562a 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.welcome-description{font-size:15px;letter-spacing:.08em;color:var(--muted);margin-top:16px}
+
+/* 输入框：红框搜索条风格 */
+.composer{background:rgba(255,253,250,.96);border:2px solid rgba(168,25,46,.78);border-radius:16px;box-shadow:var(--shadow-md);transition:border-color .2s,box-shadow .2s}
+.composer:focus-within{border-color:var(--accent);box-shadow:0 0 0 5px rgba(168,25,46,.09),var(--shadow-md)}
+.send-button{width:42px;height:42px;border-radius:50%;background:linear-gradient(145deg,#c01d36,var(--ruc-deep));box-shadow:var(--shadow-red)}
+.send-button:hover:not(:disabled){background:linear-gradient(145deg,#a8192e,#6e0f19)}
+.send-button:disabled{background:#efe5dd;color:#a59288;box-shadow:none}
+.composer-hint{letter-spacing:.04em}
+
+/* 推荐问题 */
+.suggestions h2{color:var(--gold);font-weight:600;letter-spacing:.2em;font-size:12px}
+.suggestion-list button{background:rgba(255,253,250,.92);border:1px solid var(--line);border-radius:999px;padding:10px 16px;box-shadow:var(--shadow-sm);transition:border-color .18s,color .18s,transform .18s,box-shadow .18s}
+.suggestion-list button svg{color:var(--accent)}
+.suggestion-list button:hover{background:#fff;border-color:rgba(168,25,46,.45);color:var(--accent);transform:translateY(-1px);box-shadow:var(--shadow-md)}
+.suggestion-list button:disabled:hover{background:rgba(255,253,250,.92);border-color:var(--line);transform:none}
+.content-footer p{letter-spacing:.04em}
+
+/* ---------- 对话 ---------- */
+.message.user{background:linear-gradient(135deg,#fbeee6,#f7e6e2);border:1px solid #f0dcd3;border-radius:16px 16px 4px 16px}
+.message.user .message-heading{color:var(--ruc-deep)}
+.message.assistant>.message-heading{font-family:var(--serif);font-weight:700;letter-spacing:.08em}
+.message.assistant>.message-heading::before{content:"";width:22px;height:22px;flex:none;background:url(/brand/ruc-emblem.svg) center/contain no-repeat}
+.message.assistant{background:rgba(255,253,250,.9);border:1px solid var(--line);border-radius:16px;padding:20px 24px;box-shadow:var(--shadow-sm)}
+.has-task .messages>.message.assistant:has(.agent-entry){background:transparent;border:0;box-shadow:none}
+.evidence{background:#fcf7f1;border:1px solid var(--line)}
+.evidence summary{color:var(--ruc-deep);font-weight:500}
+.retrieval-trace{background:#fffdfa;border-color:var(--line)}
+.trace-funnel{background:#fcf7f1}
+.candidate-use.used{background:var(--tint)}
+.loading-lines i{background:linear-gradient(90deg,#f3e8df,#fbf3ec,#f3e8df);background-size:200% 100%;animation:breathe 1.5s ease-in-out infinite,shimmer 1.6s linear infinite}
+@keyframes shimmer{to{background-position:-200% 0}}
+.error-answer{background:var(--tint);border:1px solid #f1d3d7}
+.map-chat-link,.task-open{border-color:rgba(168,25,46,.35);color:var(--accent);border-radius:999px;background:var(--surface)}
+
+/* ---------- 右侧办理栏与弹窗 ---------- */
+.task-rail{background:rgba(255,253,250,.95);border:1px solid var(--line);box-shadow:var(--shadow-md);border-radius:16px}
+.task-rail-heading h2,.task-dialog-heading h2{font-family:var(--serif);color:var(--ruc-deep);letter-spacing:.06em}
+.task-rail-heading>span{background:var(--tint);padding:3px 10px;border-radius:999px}
+.task-dialog{background:var(--surface)}
+.repair-desk .repair-primary,.my-tickets .tickets-primary,.map-route-form .map-primary,.auth-primary{
+  background:linear-gradient(145deg,#c01d36,var(--ruc-deep))!important;border-color:transparent!important;box-shadow:0 6px 16px rgba(168,25,46,.22)}
+.repair-desk .repair-primary:hover:not(:disabled),.my-tickets .tickets-primary:hover:not(:disabled),.map-route-form .map-primary:hover:not(:disabled),.auth-primary:hover:not(:disabled){
+  background:linear-gradient(145deg,#a8192e,#6e0f19)!important}
+.repair-review,.tickets-detail{background:#fcf7f1;border:1px solid var(--line)}
+
+/* ---------- 功能页：工单 / 地图 / 个人主页 ---------- */
+.tickets-heading h1,.map-heading h1,.profile-heading h1{font-family:var(--serif);font-size:28px;font-weight:700;letter-spacing:.08em;color:var(--ruc-deep)}
+.map-heading h2,.profile-sections h2,.profile-form h2,.profile-service-link h2,.memory-settings h2,.tickets-detail h2{font-family:var(--serif);color:var(--ruc-deep);letter-spacing:.04em}
+.tickets-list .tickets-row.selected{background:#fff;box-shadow:var(--shadow-sm);border-left:3px solid var(--accent)}
+.campus-map-canvas{background:#f6efe6;border:1px solid var(--line);box-shadow:var(--shadow-md);border-radius:16px}
+.profile-identity{background:
+    radial-gradient(300px 160px at 100% 0%,rgba(255,255,255,.12),transparent 70%),
+    linear-gradient(120deg,#a3182a,#7f111c);color:#fff;border-radius:16px;box-shadow:var(--shadow-red);position:relative;overflow:hidden}
+.profile-identity::after{content:"";position:absolute;right:-40px;top:-40px;width:200px;height:200px;background:url(/brand/ruc-emblem.svg) center/contain no-repeat;filter:brightness(0) invert(1);opacity:.08}
+.profile-identity h2{font-family:var(--serif);color:#fff;letter-spacing:.08em}
+.profile-identity p{color:rgba(255,240,226,.82)}
+.profile-initial{font-family:var(--serif);background:#fff8ef;color:var(--ruc-deep);box-shadow:0 0 0 3px rgba(232,211,168,.6)}
+.profile-service-link,.memory-edit-form,.memory-delete-confirm,.tickets-login{background:rgba(255,253,250,.95);border:1px solid var(--line);box-shadow:var(--shadow-sm)}
+.my-tickets button,.map-planner button,.profile-page button,.repair-desk button{border-radius:8px}
+
+/* ---------- 登录页 ---------- */
+.login-page{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);background:var(--ground)}
+.login-intro{
+  position:relative;overflow:hidden;isolation:isolate;color:#fff;
+  background:
+    radial-gradient(700px 420px at 0% 0%,rgba(255,255,255,.12),transparent 70%),
+    radial-gradient(600px 500px at 100% 100%,rgba(0,0,0,.25),transparent 70%),
+    linear-gradient(160deg,#a3182a 0%,#8c1420 55%,#6e0f19 100%);
+}
+.login-intro::before{content:"";position:absolute;inset:18px;border:1px solid rgba(232,211,168,.28);border-radius:4px;z-index:-1;pointer-events:none}
+.login-intro::after{content:"";position:absolute;left:-120px;bottom:-140px;width:520px;height:520px;z-index:-2;background:url(/brand/ruc-emblem.svg) center/contain no-repeat;filter:brightness(0) invert(1);opacity:.05}
+.login-leaves{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+.login-magnolia{position:absolute;right:-50px;top:3%;width:min(440px,30vw);z-index:-1;pointer-events:none;animation:magnolia-sway 10s ease-in-out infinite alternate;transform-origin:90% 10%}
+.login-brand{color:#fff;gap:16px}
+.login-brand img{width:64px;height:64px;filter:brightness(0) invert(1) sepia(.45) saturate(1.6) hue-rotate(-8deg) brightness(.98)}
+.login-brand-text{display:flex;flex-direction:column;gap:4px}
+.login-brand-text span{font-family:var(--serif)!important;font-size:28px!important;font-weight:700;letter-spacing:.16em;color:#fff7ea!important}
+.login-brand-text small{font-size:10px;letter-spacing:.18em;color:var(--gold-soft);font-weight:500}
+.login-intro h1{font-family:var(--serif);font-weight:700;letter-spacing:.08em;color:#fff7ea;text-shadow:0 4px 24px rgba(0,0,0,.18)}
+.login-intro p{color:rgba(255,240,226,.82);letter-spacing:.1em}
+.login-intro .login-disclosure{color:rgba(255,236,214,.6);letter-spacing:.12em}
+.login-form-panel{background:
+    radial-gradient(600px 400px at 100% 0%,rgba(214,120,132,.14),transparent 70%),
+    var(--ground)}
+.login-form-panel form{background:rgba(255,253,250,.96);border:1px solid var(--line);border-radius:20px;padding:40px 38px 30px;box-shadow:var(--shadow-md);position:relative}
+.login-form-panel form::before{content:"";position:absolute;left:38px;right:38px;top:0;height:3px;border-radius:0 0 3px 3px;background:linear-gradient(90deg,var(--ruc-red),var(--gold))}
+.login-form-emblem{display:block;width:56px;height:56px;margin:0 0 16px}
+.login-form-panel h2{font-family:var(--serif);font-weight:700;letter-spacing:.08em;color:var(--ruc-deep)}
+.login-form-panel input{border-radius:10px;background:#fff;transition:border-color .18s,box-shadow .18s}
+.login-form-panel input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px rgba(168,25,46,.1)}
+.auth-primary{border-radius:10px!important;letter-spacing:.3em;font-weight:600}
+
+/* ---------- 输入控件统一 ---------- */
+.repair-desk input,.repair-desk select,.repair-desk textarea,.my-tickets input,.my-tickets select,.my-tickets textarea,.map-route-form select,.map-campus-choice select,.profile-form input,.profile-form select,.memory-edit-form input,.memory-edit-form select{border-radius:10px;border-color:var(--control);background:#fff}
+.repair-desk :is(input,select,textarea):focus,.my-tickets :is(input,select,textarea):focus,.profile-form :is(input,select):focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px rgba(168,25,46,.1)}
+
+/* ---------- 响应式 ---------- */
+@media(max-width:1100px){
+  .brand{margin-right:34px}
+  .brand-name{font-size:19px;letter-spacing:.08em}
+  .sidebar{background:linear-gradient(180deg,#a3182a 0%,#931522 55%,#7f111c 100%)}
+  .workspace{background:transparent}
+  .decor-magnolia{width:min(420px,60vw);right:-60px;opacity:.6}
+}
+@media(max-width:760px){
+  .login-intro{min-height:260px}
+  .login-magnolia{width:300px;right:-80px;top:auto;bottom:-40px;opacity:.7}
+  .login-form-panel form{padding:28px 22px 22px;box-shadow:var(--shadow-sm)}
+  .login-brand-text span{font-size:22px!important}
+  .welcome-mark{width:48px;height:48px;font-size:24px}
+  .decor-magnolia{width:280px;top:56px;right:-90px;opacity:.45}
+  .message.assistant{padding:16px 16px}
+  .profile-identity::after{display:none}
+}
+@media(prefers-reduced-motion:reduce){.decor-magnolia,.login-magnolia{animation:none}}
+
+/* ---------- 联网检索（人大官网）回答 ---------- */
+.web-badge{display:inline-flex;align-items:center;gap:6px;margin:0 0 10px;padding:4px 10px;border-radius:999px;font-size:12px;letter-spacing:.04em;color:#8a5a12;background:#fbf1dc;border:1px solid #efd9ad}
+.web-badge svg{width:13px;height:13px}
+.web-evidence{background:#fffaf0;border-color:#efd9ad}
+.web-evidence summary{color:#8a5a12}
+.web-source-list{margin:0;padding:0 16px 4px 36px;display:grid;gap:12px}
+.web-source-list li{font-size:13px;line-height:1.7}
+.web-source-list a{color:var(--accent);text-decoration:none;display:inline-flex;align-items:center;gap:6px;overflow-wrap:anywhere}
+.web-source-list a:hover{text-decoration:underline;text-underline-offset:4px}
+.web-source-list a svg{width:13px;height:13px}
+.web-source-meta{display:block;font-size:12px;color:var(--muted)}
+.web-source-note{font-size:12px;color:var(--muted);margin:4px 16px 14px;line-height:1.8}

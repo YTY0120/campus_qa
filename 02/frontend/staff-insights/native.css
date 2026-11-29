@@ -1,0 +1,4 @@
+#insights-app{display:block;max-width:1400px;width:100%;margin:0 auto;padding:12px clamp(14px,3vw,42px) 30px}#insights-app[hidden]{display:none}
+#insights-app .ins-head{height:auto;background:none;border:0;padding:0;gap:12px}
+#insights-app .ins-native-toolbar{display:flex;justify-content:flex-end;align-items:center;gap:13px;margin:0 0 12px;color:#706862}
+#insights-app .ins-native-toolbar button{font-size:13px;padding:6px 10px}

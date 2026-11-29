@@ -1,0 +1,9 @@
+<script setup lang="ts">
+import {ref} from 'vue'
+import {login,authError} from '../auth'
+import MagnoliaArt from './MagnoliaArt.vue'
+import FallingLeaves from './FallingLeaves.vue'
+const username=ref(''),password=ref(''),busy=ref(false),error=ref('')
+async function submit(){if(busy.value)return;busy.value=true;error.value='';try{await login(username.value,password.value)}catch(e){error.value=e instanceof Error?e.message:'登录未完成，请重试。'}finally{busy.value=false}}
+</script>
+<template><main class="login-page"><section class="login-intro"><FallingLeaves class="login-leaves" :density=".7"/><MagnoliaArt class="login-magnolia" tone="light"/><a class="login-brand" href="#"><img src="/brand/ruc-emblem.svg" alt="" width="64" height="64"><span class="login-brand-text"><span>中国人民大学</span><small>RENMIN UNIVERSITY OF CHINA</small></span></a><div><h1>校园里的事，<br>从这里开始。</h1><p>咨询、问路、报修。<br>一个账号，连接你的校园日常。</p></div><p class="login-disclosure">课程演示系统 · 使用虚拟学生资料</p></section><section class="login-form-panel" aria-labelledby="login-title"><form @submit.prevent="submit"><img class="login-form-emblem" src="/brand/ruc-emblem.svg" alt="" width="56" height="56"><h2 id="login-title">登录校园服务助手</h2><p>登录后自动带入办理身份，记录只对本人显示。</p><label>账号<input v-model="username" autocomplete="username" placeholder="请输入学生账号" required maxlength="50" :disabled="busy"></label><label>密码<input v-model="password" type="password" autocomplete="current-password" placeholder="请输入密码" required maxlength="100" :disabled="busy"></label><p v-if="error||authError" class="auth-error" role="alert">{{error||authError}}</p><button class="auth-primary" :disabled="busy">{{busy?'正在登录…':'登录'}}</button><details class="login-demo"><summary>查看演示账号</summary><p>账号：student01 / student02<br>密码：Demo123!</p><p>两个账号各有独立的个人资料、咨询记录和工单。</p></details></form></section></main></template>
